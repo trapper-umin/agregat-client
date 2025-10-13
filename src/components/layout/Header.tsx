@@ -1,16 +1,20 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, Zap, User, LogOut, LayoutDashboard } from 'lucide-react';
+import { Menu, X, Zap, User, LogOut, LayoutDashboard, ShoppingCart } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useCart } from '../../contexts/CartContext';
 
 const Header = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { isAuthenticated, user, logout } = useAuth();
+  const { getTotalItems } = useCart();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('');
+  
+  const cartItemsCount = getTotalItems();
 
   // Check if we're on the home page
   const isHomePage = location.pathname === '/';
@@ -108,42 +112,92 @@ const Header = () => {
             </motion.div>
           </Link>
 
-          {/* Desktop Navigation - only show on home page */}
-          {isHomePage && (
-            <nav className="hidden md:flex items-center gap-8">
-              {navItems.map((item, index) => {
-                const isActive = activeSection === item.id;
-                return (
-                  <motion.a
-                    key={index}
-                    href={item.href}
-                    initial={{ opacity: 0, y: -20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.4, delay: index * 0.1 }}
-                    whileHover={{ y: -2 }}
-                    className={`font-medium transition-colors duration-300 relative group ${
-                      isActive
-                        ? 'text-blue-600'
-                        : isHeaderWhite 
-                          ? 'text-gray-700' 
-                          : 'text-white/90'
-                    }`}
-                  >
-                    {item.label}
-                    <span className={`absolute -bottom-1 left-0 h-0.5 bg-gradient-to-r from-blue-500 to-purple-600 transition-all duration-300 ease-out ${
-                      isActive ? 'w-full' : 'w-0 group-hover:w-full'
-                    }`} />
-                    <span className={`absolute -bottom-1 left-0 h-0.5 bg-gradient-to-r from-blue-400 to-purple-500 blur-sm transition-all duration-300 ease-out opacity-50 ${
-                      isActive ? 'w-full' : 'w-0 group-hover:w-full'
-                    }`} />
-                  </motion.a>
-                );
-              })}
-            </nav>
-          )}
+          {/* Desktop Navigation */}
+          <nav className="hidden md:flex items-center gap-8">
+            {/* Marketplace link - always visible */}
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4 }}
+            >
+              <Link
+                to="/marketplace"
+                className={`font-medium transition-colors duration-300 relative group ${
+                  location.pathname === '/marketplace'
+                    ? 'text-orange-600'
+                    : isHeaderWhite 
+                      ? 'text-gray-700' 
+                      : 'text-white/90'
+                }`}
+              >
+                Маркетплейс
+                <span className={`absolute -bottom-1 left-0 h-0.5 bg-gradient-to-r from-orange-500 to-orange-600 transition-all duration-300 ease-out ${
+                  location.pathname === '/marketplace' ? 'w-full' : 'w-0 group-hover:w-full'
+                }`} />
+              </Link>
+            </motion.div>
+
+            {/* Home page navigation items */}
+            {isHomePage && navItems.map((item, index) => {
+              const isActive = activeSection === item.id;
+              return (
+                <motion.a
+                  key={index}
+                  href={item.href}
+                  initial={{ opacity: 0, y: -20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4, delay: (index + 1) * 0.1 }}
+                  whileHover={{ y: -2 }}
+                  className={`font-medium transition-colors duration-300 relative group ${
+                    isActive
+                      ? 'text-blue-600'
+                      : isHeaderWhite 
+                        ? 'text-gray-700' 
+                        : 'text-white/90'
+                  }`}
+                >
+                  {item.label}
+                  <span className={`absolute -bottom-1 left-0 h-0.5 bg-gradient-to-r from-blue-500 to-purple-600 transition-all duration-300 ease-out ${
+                    isActive ? 'w-full' : 'w-0 group-hover:w-full'
+                  }`} />
+                  <span className={`absolute -bottom-1 left-0 h-0.5 bg-gradient-to-r from-blue-400 to-purple-500 blur-sm transition-all duration-300 ease-out opacity-50 ${
+                    isActive ? 'w-full' : 'w-0 group-hover:w-full'
+                  }`} />
+                </motion.a>
+              );
+            })}
+          </nav>
 
           {/* Desktop User Menu or CTA Buttons */}
           <div className="hidden md:flex items-center gap-4">
+            {/* Cart Button */}
+            <motion.button
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.4, delay: 0.4 }}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => navigate('/cart')}
+              className={`relative p-2.5 rounded-lg transition-all duration-300 ${
+                location.pathname === '/cart'
+                  ? 'bg-orange-100 text-orange-600'
+                  : isHeaderWhite
+                    ? 'text-gray-700 hover:bg-gray-100'
+                    : 'text-white hover:bg-white/10'
+              }`}
+            >
+              <ShoppingCart className="w-6 h-6" />
+              {cartItemsCount > 0 && (
+                <motion.span
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  className="absolute -top-1 -right-1 w-5 h-5 bg-orange-500 text-white text-xs font-bold rounded-full flex items-center justify-center"
+                >
+                  {cartItemsCount > 9 ? '9+' : cartItemsCount}
+                </motion.span>
+              )}
+            </motion.button>
+
             {isAuthenticated ? (
               <motion.button
                 initial={{ opacity: 0, x: 20 }}
@@ -234,6 +288,28 @@ const Header = () => {
             className="md:hidden bg-white border-t border-gray-200 overflow-hidden"
           >
             <div className="px-4 py-6 space-y-4">
+              {/* Mobile Marketplace Link - always visible */}
+              <motion.div
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.3 }}
+              >
+                <Link
+                  to="/marketplace"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={`relative block py-3 px-4 font-medium rounded-lg transition-all duration-200 group overflow-hidden ${
+                    location.pathname === '/marketplace'
+                      ? 'bg-gradient-to-r from-orange-50 to-orange-100 text-orange-600'
+                      : 'text-gray-700 hover:bg-gradient-to-r hover:from-orange-50 hover:to-orange-100'
+                  }`}
+                >
+                  <span className="relative z-10">Маркетплейс</span>
+                  <span className={`absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-orange-500 to-orange-600 transition-transform duration-300 rounded-l-lg ${
+                    location.pathname === '/marketplace' ? 'translate-x-0' : '-translate-x-full group-hover:translate-x-0'
+                  }`} />
+                </Link>
+              </motion.div>
+
               {/* Mobile Navigation Links - only show on home page */}
               {isHomePage && navItems.map((item, index) => {
                 const isActive = activeSection === item.id;
@@ -243,7 +319,7 @@ const Header = () => {
                     href={item.href}
                     initial={{ opacity: 0, x: -20 }}
                     animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.3, delay: index * 0.1 }}
+                    transition={{ duration: 0.3, delay: (index + 1) * 0.1 }}
                     onClick={() => setIsMobileMenuOpen(false)}
                     className={`relative block py-3 px-4 font-medium rounded-lg transition-all duration-200 group overflow-hidden ${
                       isActive
@@ -259,8 +335,34 @@ const Header = () => {
                 );
               })}
 
+              {/* Mobile Cart Button */}
+              <motion.button
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.3, delay: 0.4 }}
+                onClick={() => {
+                  navigate('/cart');
+                  setIsMobileMenuOpen(false);
+                }}
+                className={`relative w-full flex items-center justify-between py-3 px-4 font-medium rounded-lg transition-all duration-200 ${
+                  location.pathname === '/cart'
+                    ? 'bg-gradient-to-r from-orange-50 to-orange-100 text-orange-600'
+                    : 'text-gray-700 hover:bg-gradient-to-r hover:from-orange-50 hover:to-orange-100'
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <ShoppingCart className="w-5 h-5" />
+                  Корзина
+                </span>
+                {cartItemsCount > 0 && (
+                  <span className="px-2 py-1 bg-orange-500 text-white text-xs font-bold rounded-full min-w-[1.5rem] text-center">
+                    {cartItemsCount}
+                  </span>
+                )}
+              </motion.button>
+
               {/* Mobile User Menu or CTA Buttons */}
-              <div className={`space-y-3 ${isHomePage ? 'pt-4 border-t border-gray-200' : ''}`}>
+              <div className={`space-y-3 ${isHomePage || cartItemsCount > 0 ? 'pt-4 border-t border-gray-200' : ''}`}>
                 {isAuthenticated ? (
                   <>
                     <div className="p-3 bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg border border-blue-200">

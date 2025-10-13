@@ -4,8 +4,10 @@ import { motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
 import { useUser } from '../hooks/useUser';
 import { companiesAPI } from '../api/companies.api';
+import { productsApi } from '../api/products.api';
 import { Header, Footer } from '../components/layout';
 import ChangeRoleModal from '../components/common/ChangeRoleModal';
+import AddProductModal from '../components/company/AddProductModal';
 import {
   Building,
   Users,
@@ -20,11 +22,16 @@ import {
   Calendar,
   ArrowLeft,
   Crown,
-  User as UserIcon
+  User as UserIcon,
+  Package,
+  Plus,
+  Edit,
+  Eye
 } from 'lucide-react';
 import type { CompanyMember, CompanyJoinRequestResponse, UserCompanyInfo, CompanyRole } from '../types/auth.types';
+import type { Product, CreateProductRequest } from '../types/product.types';
 
-type Tab = 'members' | 'requests';
+type Tab = 'members' | 'requests' | 'products';
 
 const CompanyManagementPage = () => {
   const navigate = useNavigate();
@@ -34,6 +41,7 @@ const CompanyManagementPage = () => {
   const [activeTab, setActiveTab] = useState<Tab>('members');
   const [members, setMembers] = useState<CompanyMember[]>([]);
   const [requests, setRequests] = useState<CompanyJoinRequestResponse[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [currentCompany, setCurrentCompany] = useState<UserCompanyInfo | null>(null);
@@ -42,6 +50,7 @@ const CompanyManagementPage = () => {
   // Modal state
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
   const [selectedMember, setSelectedMember] = useState<CompanyMember | null>(null);
+  const [isAddProductModalOpen, setIsAddProductModalOpen] = useState(false);
 
   useEffect(() => {
     if (!companyId || !user) return;
@@ -72,13 +81,15 @@ const CompanyManagementPage = () => {
     setError('');
 
     try {
-      const [membersData, requestsData] = await Promise.all([
+      const [membersData, requestsData, productsData] = await Promise.all([
         companiesAPI.getCompanyMembers(companyId),
-        companiesAPI.getJoinRequests(companyId)
+        companiesAPI.getJoinRequests(companyId),
+        productsApi.getAllProducts({ companyId: parseInt(companyId), size: 100 })
       ]);
 
       setMembers(membersData);
       setRequests(requestsData);
+      setProducts(productsData.products);
     } catch (err: any) {
       console.error('Ошибка загрузки данных:', err);
       setError(err.response?.data?.message || 'Ошибка загрузки данных');
@@ -159,6 +170,46 @@ const CompanyManagementPage = () => {
       console.error('Ошибка изменения роли:', err);
       throw err; // Перебрасываем ошибку, чтобы модальное окно могло её обработать
     }
+  };
+
+  const handleAddProduct = async (productData: CreateProductRequest) => {
+    try {
+      await productsApi.createProduct(productData);
+      
+      // Обновить список товаров
+      await loadData();
+      
+      alert('Товар успешно добавлен!');
+    } catch (err: any) {
+      console.error('Ошибка создания товара:', err);
+      throw err;
+    }
+  };
+
+  const handleDeleteProduct = async (productId: number, productName: string) => {
+    const confirmed = window.confirm(`Вы уверены, что хотите удалить "${productName}"?`);
+    if (!confirmed) return;
+
+    try {
+      await productsApi.deleteProduct(productId);
+      
+      // Обновить список товаров
+      setProducts(products.filter(p => p.id !== productId));
+      
+      alert('Товар удален');
+    } catch (err: any) {
+      console.error('Ошибка удаления товара:', err);
+      alert(err.message || 'Ошибка при удалении товара');
+    }
+  };
+
+  const formatPrice = (price: number) => {
+    return new Intl.NumberFormat('ru-RU', {
+      style: 'currency',
+      currency: 'RUB',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(price);
   };
 
 
@@ -363,6 +414,26 @@ const CompanyManagementPage = () => {
                   />
                 )}
               </button>
+
+              <button
+                onClick={() => setActiveTab('products')}
+                className={`pb-4 px-2 font-semibold transition-all relative ${
+                  activeTab === 'products'
+                    ? 'text-purple-600'
+                    : 'text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <Package className="w-5 h-5" />
+                  Товары ({products.length})
+                </div>
+                {activeTab === 'products' && (
+                  <motion.div
+                    layoutId="activeTab"
+                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-purple-600"
+                  />
+                )}
+              </button>
             </div>
           </motion.div>
 
@@ -526,6 +597,125 @@ const CompanyManagementPage = () => {
               )}
             </motion.div>
           )}
+
+          {/* Products Tab */}
+          {activeTab === 'products' && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4 }}
+            >
+              {/* Add Product Button */}
+              <div className="mb-6">
+                <motion.button
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => setIsAddProductModalOpen(true)}
+                  className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all"
+                >
+                  <Plus className="w-5 h-5" />
+                  Добавить товар
+                </motion.button>
+              </div>
+
+              {/* Products Grid */}
+              {products.length === 0 ? (
+                <div className="bg-white rounded-2xl p-12 shadow-lg text-center">
+                  <Package className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                  <p className="text-gray-500 mb-4">У вас пока нет товаров</p>
+                  <button
+                    onClick={() => setIsAddProductModalOpen(true)}
+                    className="inline-flex items-center gap-2 px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
+                  >
+                    <Plus className="w-5 h-5" />
+                    Добавить первый товар
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {products.map((product, index) => (
+                    <motion.div
+                      key={product.id}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.3, delay: index * 0.05 }}
+                      className="bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-all"
+                    >
+                      {/* Image */}
+                      <div className="relative h-48 bg-gray-100">
+                        {product.imageUrls && product.imageUrls.length > 0 ? (
+                          <img
+                            src={product.imageUrls[0]}
+                            alt={product.name}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              const target = e.target as HTMLImageElement;
+                              target.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAwIiBoZWlnaHQ9IjMwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iNDAwIiBoZWlnaHQ9IjMwMCIgZmlsbD0iI2YzZjRmNiIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LWZhbWlseT0iQXJpYWwiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiM5Y2EzYWYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGR5PSIuM2VtIj7QndC10YIg0YTQvtGC0L48L3RleHQ+PC9zdmc+';
+                            }}
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center">
+                            <Package className="w-16 h-16 text-gray-300" />
+                          </div>
+                        )}
+                        {product.isFeatured && (
+                          <div className="absolute top-2 right-2 bg-orange-500 text-white text-xs font-semibold px-2 py-1 rounded">
+                            Рекомендуем
+                          </div>
+                        )}
+                        {!product.inStock && (
+                          <div className="absolute top-2 left-2 bg-red-500 text-white text-xs font-semibold px-2 py-1 rounded">
+                            Нет в наличии
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Content */}
+                      <div className="p-4">
+                        <div className="text-xs text-orange-600 font-medium mb-1">
+                          {product.categoryDisplayName}
+                        </div>
+                        <h3 className="text-lg font-semibold text-gray-900 mb-2 line-clamp-2">
+                          {product.name}
+                        </h3>
+                        <div className="text-2xl font-bold text-gray-900 mb-3">
+                          {formatPrice(product.price)}
+                        </div>
+
+                        {/* Stats */}
+                        <div className="flex items-center justify-between text-sm text-gray-500 mb-4">
+                          <div className="flex items-center gap-1">
+                            <Eye className="w-4 h-4" />
+                            {product.viewCount}
+                          </div>
+                          <div className="text-xs">
+                            {product.conditionDisplayName}
+                          </div>
+                        </div>
+
+                        {/* Actions */}
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => navigate(`/marketplace/${product.id}`)}
+                            className="flex-1 flex items-center justify-center gap-2 px-3 py-2 text-purple-600 bg-purple-50 hover:bg-purple-100 rounded-lg transition-colors text-sm font-medium"
+                          >
+                            <Eye className="w-4 h-4" />
+                            Просмотр
+                          </button>
+                          <button
+                            onClick={() => handleDeleteProduct(product.id, product.name)}
+                            className="flex items-center justify-center px-3 py-2 text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </motion.div>
+                  ))}
+                </div>
+              )}
+            </motion.div>
+          )}
         </div>
       </div>
       
@@ -537,6 +727,19 @@ const CompanyManagementPage = () => {
           memberName={selectedMember.userFullName || 'Пользователь'}
           currentRole={selectedMember.role}
           onRoleChange={handleRoleChange}
+        />
+      )}
+
+      {/* Add Product Modal */}
+      {companyId && currentCompany && (
+        <AddProductModal
+          isOpen={isAddProductModalOpen}
+          onClose={() => setIsAddProductModalOpen(false)}
+          onSubmit={handleAddProduct}
+          companyId={parseInt(companyId)}
+          companyName={currentCompany.legalName}
+          companyInn={currentCompany.inn}
+          companyIsVerified={currentCompany.isVerified}
         />
       )}
       
