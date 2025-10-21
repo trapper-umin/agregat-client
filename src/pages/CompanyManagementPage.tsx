@@ -5,9 +5,11 @@ import { useAuth } from '../contexts/AuthContext';
 import { useUser } from '../hooks/useUser';
 import { companiesAPI } from '../api/companies.api';
 import { productsApi } from '../api/products.api';
+import { ordersApi } from '../api/orders.api';
 import { Header, Footer } from '../components/layout';
 import ChangeRoleModal from '../components/common/ChangeRoleModal';
 import AddProductModal from '../components/company/AddProductModal';
+import UpdateOrderStatusModal from '../components/company/UpdateOrderStatusModal';
 import {
   Building,
   Users,
@@ -26,12 +28,15 @@ import {
   Package,
   Plus,
   Edit,
-  Eye
+  Eye,
+  ShoppingBag,
+  Settings
 } from 'lucide-react';
 import type { CompanyMember, CompanyJoinRequestResponse, UserCompanyInfo, CompanyRole } from '../types/auth.types';
 import type { Product, CreateProductRequest } from '../types/product.types';
+import type { Order } from '../types/order.types';
 
-type Tab = 'members' | 'requests' | 'products';
+type Tab = 'members' | 'requests' | 'products' | 'orders';
 
 const CompanyManagementPage = () => {
   const navigate = useNavigate();
@@ -42,6 +47,7 @@ const CompanyManagementPage = () => {
   const [members, setMembers] = useState<CompanyMember[]>([]);
   const [requests, setRequests] = useState<CompanyJoinRequestResponse[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [currentCompany, setCurrentCompany] = useState<UserCompanyInfo | null>(null);
@@ -51,6 +57,8 @@ const CompanyManagementPage = () => {
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
   const [selectedMember, setSelectedMember] = useState<CompanyMember | null>(null);
   const [isAddProductModalOpen, setIsAddProductModalOpen] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [isOrderStatusModalOpen, setIsOrderStatusModalOpen] = useState(false);
 
   useEffect(() => {
     if (!companyId || !user) return;
@@ -81,15 +89,19 @@ const CompanyManagementPage = () => {
     setError('');
 
     try {
-      const [membersData, requestsData, productsData] = await Promise.all([
+      const numericCompanyId = parseInt(companyId);
+      
+      const [membersData, requestsData, productsData, ordersData] = await Promise.all([
         companiesAPI.getCompanyMembers(companyId),
         companiesAPI.getJoinRequests(companyId),
-        productsApi.getAllProducts({ companyId: parseInt(companyId), size: 100 })
+        productsApi.getAllProducts({ companyId: numericCompanyId, size: 100 }),
+        ordersApi.getOrdersByCompany(companyId).catch(() => [])
       ]);
-
+      
       setMembers(membersData);
       setRequests(requestsData);
       setProducts(productsData.products);
+      setOrders(ordersData);
     } catch (err: any) {
       console.error('Ошибка загрузки данных:', err);
       setError(err.response?.data?.message || 'Ошибка загрузки данных');
@@ -203,6 +215,63 @@ const CompanyManagementPage = () => {
     }
   };
 
+  const handleUpdateOrderStatus = async (orderId: number, currentStatus: string, orderNumber: string) => {
+    const statusOptions = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
+    const statusNames = {
+      PENDING: 'Ожидает обработки',
+      CONFIRMED: 'Подтвержден',
+      PROCESSING: 'В обработке',
+      SHIPPED: 'Отправлен',
+      DELIVERED: 'Доставлен',
+      CANCELLED: 'Отменен'
+    };
+
+    // Создаем опции для выбора (исключаем текущий статус)
+    const availableStatuses = statusOptions.filter(s => s !== currentStatus);
+    
+    const message = `Изменить статус заказа ${orderNumber}\n\nТекущий статус: ${statusNames[currentStatus as keyof typeof statusNames]}\n\nВыберите новый статус:\n${availableStatuses.map((s, i) => `${i + 1}. ${statusNames[s as keyof typeof statusNames]}`).join('\n')}`;
+    
+    const choice = prompt(message + '\n\nВведите номер (1-' + availableStatuses.length + '):');
+    
+    if (!choice) return;
+    
+    const index = parseInt(choice) - 1;
+    if (index < 0 || index >= availableStatuses.length) {
+      alert('Неверный выбор');
+      return;
+    }
+    
+    const newStatus = availableStatuses[index];
+    
+    try {
+      await ordersApi.updateOrderStatus(orderId, newStatus);
+      
+      // Обновить список заказов
+      await loadData();
+      
+      alert(`Статус заказа ${orderNumber} изменен на "${statusNames[newStatus as keyof typeof statusNames]}"`);
+    } catch (err: any) {
+      console.error('Ошибка изменения статуса:', err);
+      alert(err.message || 'Ошибка при изменении статуса заказа');
+    }
+  };
+  
+  // Новая функция для открытия модального окна изменения статуса
+  const handleUpdateOrderStatusModal = async (orderId: number, newStatus: string) => {
+    try {
+      await ordersApi.updateOrderStatus(orderId, newStatus);
+      await loadData();
+    } catch (err: any) {
+      console.error('Ошибка обновления статуса заказа:', err);
+      throw err;
+    }
+  };
+  
+  const openOrderStatusModal = (order: Order) => {
+    setSelectedOrder(order);
+    setIsOrderStatusModalOpen(true);
+  };
+
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('ru-RU', {
       style: 'currency',
@@ -237,6 +306,10 @@ const CompanyManagementPage = () => {
       month: 'long',
       year: 'numeric'
     });
+  };
+
+  const getDefaultImage = () => {
+    return 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAwIiBoZWlnaHQ9IjMwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iNDAwIiBoZWlnaHQ9IjMwMCIgZmlsbD0iI2YzZjRmNiIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LWZhbWlseT0iQXJpYWwiIGZvbnQtc2l6ZT0iMTgiIGZpbGw9IiM5Y2EzYWYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGR5PSIuM2VtIj7QndC10YIg0YTQvtGC0L48L3RleHQ+PC9zdmc+';
   };
 
   if (isLoading) {
@@ -428,6 +501,31 @@ const CompanyManagementPage = () => {
                   Товары ({products.length})
                 </div>
                 {activeTab === 'products' && (
+                  <motion.div
+                    layoutId="activeTab"
+                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-purple-600"
+                  />
+                )}
+              </button>
+
+              <button
+                onClick={() => setActiveTab('orders')}
+                className={`pb-4 px-2 font-semibold transition-all relative ${
+                  activeTab === 'orders'
+                    ? 'text-purple-600'
+                    : 'text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <ShoppingBag className="w-5 h-5" />
+                  Заказы ({orders.length})
+                  {orders.filter(o => o.status === 'PENDING').length > 0 && (
+                    <span className="inline-flex items-center justify-center w-5 h-5 text-xs font-bold text-white bg-orange-500 rounded-full">
+                      {orders.filter(o => o.status === 'PENDING').length}
+                    </span>
+                  )}
+                </div>
+                {activeTab === 'orders' && (
                   <motion.div
                     layoutId="activeTab"
                     className="absolute bottom-0 left-0 right-0 h-0.5 bg-purple-600"
@@ -716,6 +814,127 @@ const CompanyManagementPage = () => {
               )}
             </motion.div>
           )}
+
+          {/* Orders Tab */}
+          {activeTab === 'orders' && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4 }}
+              className="space-y-4"
+            >
+              {orders.length === 0 ? (
+                <div className="bg-white rounded-2xl p-12 shadow-lg text-center">
+                  <ShoppingBag className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                  <p className="text-gray-500">Пока нет заказов</p>
+                </div>
+              ) : (
+                orders.map((order, index) => {
+                  const statusConfig = {
+                    PENDING: { text: 'Ожидает обработки', color: 'yellow', bgColor: 'bg-yellow-100', textColor: 'text-yellow-700' },
+                    CONFIRMED: { text: 'Подтвержден', color: 'blue', bgColor: 'bg-blue-100', textColor: 'text-blue-700' },
+                    PROCESSING: { text: 'В обработке', color: 'indigo', bgColor: 'bg-indigo-100', textColor: 'text-indigo-700' },
+                    SHIPPED: { text: 'Отправлен', color: 'purple', bgColor: 'bg-purple-100', textColor: 'text-purple-700' },
+                    DELIVERED: { text: 'Доставлен', color: 'green', bgColor: 'bg-green-100', textColor: 'text-green-700' },
+                    CANCELLED: { text: 'Отменен', color: 'red', bgColor: 'bg-red-100', textColor: 'text-red-700' }
+                  };
+
+                  const status = statusConfig[order.status] || statusConfig.PENDING;
+
+                  return (
+                    <motion.div
+                      key={order.id}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.3, delay: index * 0.05 }}
+                      className="bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl transition-all"
+                    >
+                      <div className="flex items-start justify-between mb-4">
+                        <div>
+                          <div className="flex items-center gap-3 mb-2">
+                            <h3 className="text-xl font-bold text-gray-900">Заказ #{order.orderNumber}</h3>
+                            <span className={`px-3 py-1 rounded-lg text-sm font-semibold ${status.bgColor} ${status.textColor}`}>
+                              {status.text}
+                            </span>
+                          </div>
+                          <div className="text-sm text-gray-600 space-y-1">
+                            <div className="flex items-center gap-2">
+                              <UserIcon className="w-4 h-4 text-gray-400" />
+                              {order.userFullName || 'Покупатель'} ({order.userEmail})
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Calendar className="w-4 h-4 text-gray-400" />
+                              {formatDate(order.createdAt)}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-sm text-gray-500 mb-1">Сумма заказа</div>
+                          <div className="text-2xl font-bold text-orange-600">
+                            {formatPrice(order.totalAmount)}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Order Items */}
+                      <div className="border-t border-gray-200 pt-4">
+                        <h4 className="text-sm font-semibold text-gray-700 mb-3">Товары:</h4>
+                        <div className="space-y-2">
+                          {order.items.map((item) => (
+                            <div key={item.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                              <div className="flex items-center gap-3 flex-1">
+                                {item.productImageUrl && (
+                                  <img
+                                    src={item.productImageUrl}
+                                    alt={item.productName}
+                                    className="w-12 h-12 object-cover rounded"
+                                    onError={(e) => {
+                                      const target = e.target as HTMLImageElement;
+                                      target.src = getDefaultImage();
+                                    }}
+                                  />
+                                )}
+                                <div className="flex-1">
+                                  <div className="font-medium text-gray-900">{item.productName}</div>
+                                  <div className="text-sm text-gray-500">
+                                    {item.quantity} шт. × {formatPrice(item.priceAtPurchase)}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="font-semibold text-gray-900">
+                                {formatPrice(item.totalPrice)}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {order.notes && (
+                        <div className="mt-4 p-3 bg-blue-50 rounded-lg border border-blue-200">
+                          <p className="text-sm text-blue-800"><strong>Примечание:</strong> {order.notes}</p>
+                        </div>
+                      )}
+
+                      {/* Кнопка изменения статуса */}
+                      {order.status !== 'DELIVERED' && order.status !== 'CANCELLED' && (
+                        <div className="mt-4 flex gap-2">
+                          <motion.button
+                            whileHover={{ scale: 1.02 }}
+                            whileTap={{ scale: 0.98 }}
+                            onClick={() => openOrderStatusModal(order)}
+                            className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-medium hover:shadow-lg transition-all"
+                          >
+                            <Settings className="w-4 h-4" />
+                            Изменить статус
+                          </motion.button>
+                        </div>
+                      )}
+                    </motion.div>
+                  );
+                })
+              )}
+            </motion.div>
+          )}
         </div>
       </div>
       
@@ -740,6 +959,19 @@ const CompanyManagementPage = () => {
           companyName={currentCompany.legalName}
           companyInn={currentCompany.inn}
           companyIsVerified={currentCompany.isVerified}
+        />
+      )}
+      
+      {/* Update Order Status Modal */}
+      {selectedOrder && (
+        <UpdateOrderStatusModal
+          isOpen={isOrderStatusModalOpen}
+          onClose={() => {
+            setIsOrderStatusModalOpen(false);
+            setSelectedOrder(null);
+          }}
+          order={selectedOrder}
+          onUpdate={handleUpdateOrderStatusModal}
         />
       )}
       

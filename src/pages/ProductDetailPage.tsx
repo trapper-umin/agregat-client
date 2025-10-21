@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { Header, Footer } from '../components/layout';
 import { productsApi } from '../api/products.api';
 import { useCart } from '../contexts/CartContext';
+import { useUser } from '../hooks/useUser';
 import {
   ArrowLeft,
   MapPin,
@@ -28,12 +29,18 @@ const ProductDetailPage = () => {
   const { productId } = useParams<{ productId: string }>();
   const navigate = useNavigate();
   const { addToCart, getItemQuantity } = useCart();
+  const { user } = useUser();
   
   const [product, setProduct] = useState<Product | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedImage, setSelectedImage] = useState(0);
   const [isAddedToCart, setIsAddedToCart] = useState(false);
+  
+  // Проверка: является ли это товаром компании пользователя
+  const isOwnCompanyProduct = user?.companies?.some(company => 
+    parseInt(company.companyId) === product?.companyId
+  ) || false;
 
   useEffect(() => {
     if (productId) {
@@ -87,11 +94,16 @@ const ProductDetailPage = () => {
   };
 
   const handleAddToCart = () => {
-    if (product) {
-      addToCart(product);
-      setIsAddedToCart(true);
-      setTimeout(() => setIsAddedToCart(false), 2000);
+    if (!product) return;
+    
+    if (isOwnCompanyProduct) {
+      alert('Вы не можете купить товар своей компании');
+      return;
     }
+    
+    addToCart(product);
+    setIsAddedToCart(true);
+    setTimeout(() => setIsAddedToCart(false), 2000);
   };
 
   const handleGoToCart = () => {
@@ -184,8 +196,13 @@ const ProductDetailPage = () => {
                       Рекомендуем
                     </div>
                   )}
+                  {isOwnCompanyProduct && (
+                    <div className="absolute top-4 left-4 bg-blue-500 text-white px-3 py-1 rounded-lg font-semibold shadow-lg">
+                      🏢 Ваш товар
+                    </div>
+                  )}
                   {!product.inStock && (
-                    <div className="absolute top-4 left-4 bg-red-500 text-white px-3 py-1 rounded-lg font-semibold">
+                    <div className="absolute top-4 right-4 bg-red-500 text-white px-3 py-1 rounded-lg font-semibold shadow-lg">
                       Нет в наличии
                     </div>
                   )}
@@ -227,9 +244,23 @@ const ProductDetailPage = () => {
               className="space-y-6"
             >
               {/* Title and Price */}
-              <div className="bg-white rounded-2xl p-6 shadow-lg">
-                <div className="inline-block px-3 py-1 bg-orange-100 text-orange-700 rounded-lg text-sm font-medium mb-3">
-                  {product.categoryDisplayName}
+              <div className={`bg-white rounded-2xl p-6 shadow-lg ${
+                isOwnCompanyProduct 
+                  ? 'ring-2 ring-blue-400 ring-offset-2' 
+                  : !product.inStock 
+                    ? 'ring-2 ring-gray-300 ring-offset-2' 
+                    : ''
+              }`}>
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="inline-block px-3 py-1 bg-orange-100 text-orange-700 rounded-lg text-sm font-medium">
+                    {product.categoryDisplayName}
+                  </div>
+                  {isOwnCompanyProduct && (
+                    <div className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-700 rounded-lg text-sm font-medium">
+                      <Building className="w-3 h-3" />
+                      Ваша компания
+                    </div>
+                  )}
                 </div>
                 
                 <h1 className="text-3xl font-bold text-gray-900 mb-4">{product.name}</h1>
@@ -272,7 +303,12 @@ const ProductDetailPage = () => {
 
                 {/* Action Buttons */}
                 <div className="space-y-3">
-                  {product.inStock ? (
+                  {isOwnCompanyProduct ? (
+                    <div className="w-full px-6 py-4 bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-700 rounded-xl text-center font-semibold border-2 border-blue-300 flex items-center justify-center gap-2">
+                      <Building className="w-5 h-5" />
+                      <span>Это товар вашей компании</span>
+                    </div>
+                  ) : product.inStock ? (
                     <>
                       {getItemQuantity(product.id) > 0 ? (
                         <button

@@ -1,7 +1,11 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Header, Footer } from '../components/layout';
 import { useCart } from '../contexts/CartContext';
+import { useAuth } from '../contexts/AuthContext';
+import { ordersApi } from '../api/orders.api';
+import OrderSuccessNotification from '../components/common/OrderSuccessNotification';
 import { 
   ShoppingBag, 
   Trash2, 
@@ -9,12 +13,18 @@ import {
   Minus, 
   ArrowLeft,
   Package,
-  AlertCircle
+  AlertCircle,
+  CheckCircle
 } from 'lucide-react';
 
 const CartPage = () => {
   const navigate = useNavigate();
-  const { items, removeFromCart, updateQuantity, getTotalPrice, getTotalItems } = useCart();
+  const { isAuthenticated } = useAuth();
+  const { items, removeFromCart, updateQuantity, getTotalPrice, getTotalItems, clearCart } = useCart();
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [orderError, setOrderError] = useState('');
+  const [showSuccessNotification, setShowSuccessNotification] = useState(false);
+  const [createdOrder, setCreatedOrder] = useState<{ orderNumber: string; totalAmount: number } | null>(null);
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('ru-RU', {
@@ -27,6 +37,45 @@ const CartPage = () => {
 
   const getDefaultImage = () => {
     return 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iODAwIiBoZWlnaHQ9IjYwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjYwMCIgZmlsbD0iI2YzZjRmNiIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LWZhbWlseT0iQXJpYWwiIGZvbnQtc2l6ZT0iMjQiIGZpbGw9IiM5Y2EzYWYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGR5PSIuM2VtIj7QndC10YIg0LjQt9C+0LHRgNCw0LbQtdC90LjRjzwvdGV4dD48L3N2Zz4=';
+  };
+
+  const handleCheckout = async () => {
+    if (!isAuthenticated) {
+      alert('Войдите в систему для оформления заказа');
+      navigate('/login');
+      return;
+    }
+
+    setIsProcessing(true);
+    setOrderError('');
+
+    try {
+      const orderData = {
+        items: items.map(item => ({
+          productId: item.product.id,
+          quantity: item.quantity
+        }))
+      };
+
+      const order = await ordersApi.createOrder(orderData);
+      
+      // Очистить корзину после успешного заказа
+      clearCart();
+      
+      // Показать уведомление об успешном создании заказа
+      setCreatedOrder({
+        orderNumber: order.orderNumber,
+        totalAmount: order.totalAmount
+      });
+      setShowSuccessNotification(true);
+    } catch (err: any) {
+      console.error('Ошибка оформления заказа:', err);
+      const errorMessage = err.response?.data?.message || err.message || 'Ошибка при оформлении заказа';
+      setOrderError(errorMessage);
+      alert(`Ошибка: ${errorMessage}`);
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   if (items.length === 0) {
@@ -238,16 +287,38 @@ const CartPage = () => {
                   </div>
                 </div>
 
+                {orderError && (
+                  <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                    <p className="text-red-800 text-sm flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4" />
+                      {orderError}
+                    </p>
+                  </div>
+                )}
+
                 <button
-                  disabled
-                  className="w-full py-4 bg-gradient-to-r from-orange-500 to-orange-600 text-white rounded-lg font-semibold text-lg shadow-lg hover:from-orange-600 hover:to-orange-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed mb-3"
+                  onClick={handleCheckout}
+                  disabled={isProcessing || !isAuthenticated}
+                  className="w-full py-4 bg-gradient-to-r from-orange-500 to-orange-600 text-white rounded-lg font-semibold text-lg shadow-lg hover:from-orange-600 hover:to-orange-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed mb-3 flex items-center justify-center gap-2"
                 >
-                  Оформить заказ
+                  {isProcessing ? (
+                    <>
+                      <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      Оформление...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle className="w-5 h-5" />
+                      Оформить заказ
+                    </>
+                  )}
                 </button>
                 
-                <p className="text-xs text-center text-gray-500">
-                  Функция оформления заказа находится в разработке
-                </p>
+                {!isAuthenticated && (
+                  <p className="text-xs text-center text-amber-600 bg-amber-50 p-2 rounded">
+                    Войдите в систему для оформления заказа
+                  </p>
+                )}
 
                 <div className="mt-6 pt-6 border-t border-gray-200">
                   <h3 className="font-semibold text-gray-900 mb-3">Преимущества:</h3>
@@ -271,6 +342,20 @@ const CartPage = () => {
           </div>
         </div>
       </div>
+      
+      {/* Success Notification */}
+      {createdOrder && (
+        <OrderSuccessNotification
+          isOpen={showSuccessNotification}
+          onClose={() => {
+            setShowSuccessNotification(false);
+            setCreatedOrder(null);
+          }}
+          orderNumber={createdOrder.orderNumber}
+          orderTotal={createdOrder.totalAmount}
+        />
+      )}
+      
       <Footer />
     </>
   );

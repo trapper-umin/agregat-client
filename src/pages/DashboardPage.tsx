@@ -1,7 +1,8 @@
 import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useUser } from '../hooks/useUser';
+import { ordersApi } from '../api/orders.api';
 import { Header, Footer } from '../components/layout';
 import {
   Building,
@@ -22,14 +23,43 @@ import {
   CheckCircle2,
   ChevronRight,
   Crown,
-  User as UserIcon
+  User as UserIcon,
+  Clock,
+  XCircle
 } from 'lucide-react';
 import { UserRole } from '../types/auth.types';
+import type { Order } from '../types/order.types';
+import { useState, useEffect } from 'react';
 
 const DashboardPage = () => {
   const navigate = useNavigate();
   const { logout } = useAuth();
   const { user, isLoading: userLoading, error: userError } = useUser();
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const location = useLocation();
+
+  useEffect(() => {
+    if (user) {
+      loadOrders();
+      
+      if (location.state?.orderCreated) {
+        window.history.replaceState({}, document.title);
+      }
+    }
+  }, [user, location.state]);
+
+  const loadOrders = async () => {
+    try {
+      setOrdersLoading(true);
+      const myOrders = await ordersApi.getMyOrders();
+      setOrders(myOrders);
+    } catch (error) {
+      console.error('Ошибка загрузки заказов:', error);
+    } finally {
+      setOrdersLoading(false);
+    }
+  };
 
   const handleLogout = async () => {
     try {
@@ -91,10 +121,13 @@ const DashboardPage = () => {
   }
 
   // Статистика для покупателя
+  const ordersInProgress = orders.filter(o => ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED'].includes(o.status)).length;
+  const ordersDelivered = orders.filter(o => o.status === 'DELIVERED').length;
+  
   const buyerStats = [
-    { icon: ShoppingBag, label: 'Заказов техники', value: '0', color: 'blue' },
-    { icon: Package, label: 'В обработке', value: '0', color: 'yellow' },
-    { icon: Truck, label: 'Получено', value: '0', color: 'green' },
+    { icon: ShoppingBag, label: 'Заказов техники', value: orders.length.toString(), color: 'blue' },
+    { icon: Package, label: 'В обработке', value: ordersInProgress.toString(), color: 'yellow' },
+    { icon: Truck, label: 'Получено', value: ordersDelivered.toString(), color: 'green' },
     { icon: MessageSquare, label: 'Запросов', value: '0', color: 'purple' }
   ];
 
@@ -247,22 +280,110 @@ const DashboardPage = () => {
                 </div>
               </div>
 
-              {/* Recent Activity */}
+              {/* Recent Orders */}
               <div className="bg-white rounded-2xl p-6 shadow-lg flex-1 flex flex-col">
-                <h2 className="text-2xl font-bold text-gray-900 mb-6">
-                  {isSeller ? 'Последние B2B заказы' : 'Активность компании'}
-                </h2>
-                <div className="flex-1 flex items-center justify-center">
-                  <div className="text-center">
-                    <Package className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-                    <p className="text-gray-500">Пока нет активности</p>
-                    <p className="text-sm text-gray-400 mt-2">
-                      {isSeller 
-                        ? 'Добавьте технику в каталог и начните получать заказы' 
-                        : 'Начните заказывать технику из каталога'}
-                    </p>
-                  </div>
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-2xl font-bold text-gray-900">
+                    Мои заказы
+                  </h2>
+                  {orders.length > 0 && (
+                    <button
+                      onClick={() => navigate('/orders')}
+                      className="text-sm text-purple-600 hover:text-purple-700 font-medium"
+                    >
+                      Все заказы →
+                    </button>
+                  )}
                 </div>
+                
+                {ordersLoading ? (
+                  <div className="flex-1 flex items-center justify-center">
+                    <div className="text-center">
+                      <div className="w-8 h-8 border-2 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                      <p className="text-sm text-gray-500">Загрузка заказов...</p>
+                    </div>
+                  </div>
+                ) : orders.length === 0 ? (
+                  <div className="flex-1 flex items-center justify-center">
+                    <div className="text-center">
+                      <ShoppingBag className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                      <p className="text-gray-500">У вас пока нет заказов</p>
+                      <p className="text-sm text-gray-400 mt-2">
+                        Начните заказывать технику из каталога
+                      </p>
+                      <motion.button
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() => navigate('/marketplace')}
+                        className="mt-4 px-6 py-2 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-lg font-semibold"
+                      >
+                        Перейти в каталог
+                      </motion.button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-3 overflow-y-auto max-h-96">
+                    {orders.slice(0, 5).map((order) => {
+                      const statusConfig = {
+                        PENDING: { text: 'Ожидает', color: 'yellow', icon: Clock },
+                        CONFIRMED: { text: 'Подтвержден', color: 'blue', icon: CheckCircle2 },
+                        PROCESSING: { text: 'В обработке', color: 'indigo', icon: Package },
+                        SHIPPED: { text: 'Отправлен', color: 'purple', icon: Truck },
+                        DELIVERED: { text: 'Доставлен', color: 'green', icon: CheckCircle2 },
+                        CANCELLED: { text: 'Отменен', color: 'red', icon: XCircle }
+                      };
+
+                      const status = statusConfig[order.status] || statusConfig.PENDING;
+                      const StatusIcon = status.icon;
+
+                      return (
+                        <motion.div
+                          key={order.id}
+                          whileHover={{ scale: 1.01 }}
+                          className="p-4 border-2 border-gray-200 rounded-xl hover:border-purple-300 transition-all cursor-pointer"
+                          onClick={() => navigate(`/orders/${order.id}`)}
+                        >
+                          <div className="flex items-start justify-between mb-2">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 mb-1">
+                                <p className="font-semibold text-gray-900">Заказ #{order.orderNumber}</p>
+                                <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-${status.color}-100 text-${status.color}-700 text-xs font-semibold`}>
+                                  <StatusIcon className="w-3 h-3" />
+                                  {status.text}
+                                </span>
+                              </div>
+                              <p className="text-xs text-gray-500">
+                                {new Date(order.createdAt).toLocaleDateString('ru-RU', {
+                                  day: 'numeric',
+                                  month: 'long',
+                                  year: 'numeric'
+                                })}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="font-bold text-gray-900">
+                                {new Intl.NumberFormat('ru-RU', {
+                                  style: 'currency',
+                                  currency: 'RUB',
+                                  minimumFractionDigits: 0,
+                                }).format(order.totalAmount)}
+                              </p>
+                              <p className="text-xs text-gray-500">{order.items.length} товаров</p>
+                            </div>
+                          </div>
+                        </motion.div>
+                      );
+                    })}
+                    {orders.length > 5 && (
+                      <button
+                        onClick={() => navigate('/orders')}
+                        className="w-full py-2 text-sm text-purple-600 hover:text-purple-700 font-medium"
+                      >
+                        Показать все ({orders.length}) →
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </motion.div>
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ShoppingCart, Check } from 'lucide-react';
 import { useCart } from '../../contexts/CartContext';
+import { useUser } from '../../hooks/useUser';
 import type { Product } from '../../types/product.types';
 
 interface ProductGridProps {
@@ -11,7 +12,15 @@ interface ProductGridProps {
 const ProductGrid = ({ products }: ProductGridProps) => {
   const navigate = useNavigate();
   const { addToCart, getItemQuantity } = useCart();
+  const { user } = useUser();
   const [addedProductId, setAddedProductId] = useState<number | null>(null);
+  
+  // Проверка принадлежности товара компании пользователя
+  const isOwnCompanyProduct = (productCompanyId: number) => {
+    return user?.companies?.some(company => 
+      parseInt(company.companyId) === productCompanyId
+    ) || false;
+  };
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('ru-RU', {
       style: 'currency',
@@ -28,6 +37,12 @@ const ProductGrid = ({ products }: ProductGridProps) => {
   const handleAddToCart = (e: React.MouseEvent, product: Product) => {
     e.preventDefault();
     e.stopPropagation();
+    
+    if (isOwnCompanyProduct(product.companyId)) {
+      alert('Вы не можете купить товар своей компании');
+      return;
+    }
+    
     addToCart(product);
     setAddedProductId(product.id);
     setTimeout(() => setAddedProductId(null), 2000);
@@ -41,11 +56,21 @@ const ProductGrid = ({ products }: ProductGridProps) => {
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-      {products.map((product) => (
+      {products.map((product) => {
+        const isOwn = isOwnCompanyProduct(product.companyId);
+        const isOutOfStock = !product.inStock;
+        
+        return (
         <Link
           key={product.id}
           to={`/marketplace/${product.id}`}
-          className="bg-white rounded-lg shadow-sm hover:shadow-md transition-shadow overflow-hidden group"
+          className={`bg-white rounded-lg shadow-sm hover:shadow-md transition-all overflow-hidden group ${
+            isOwn 
+              ? 'ring-2 ring-blue-400 ring-offset-2' 
+              : isOutOfStock 
+                ? 'ring-2 ring-gray-300 ring-offset-2 opacity-75' 
+                : ''
+          }`}
         >
           {/* Image */}
           <div className="relative h-48 bg-gray-100 overflow-hidden">
@@ -63,8 +88,13 @@ const ProductGrid = ({ products }: ProductGridProps) => {
                 Рекомендуем
               </div>
             )}
+            {isOwnCompanyProduct(product.companyId) && (
+              <div className="absolute top-2 left-2 bg-blue-500 text-white text-xs font-semibold px-2 py-1 rounded shadow-lg">
+                🏢 Ваш товар
+              </div>
+            )}
             {!product.inStock && (
-              <div className="absolute top-2 left-2 bg-red-500 text-white text-xs font-semibold px-2 py-1 rounded">
+              <div className="absolute top-2 right-2 bg-red-500 text-white text-xs font-semibold px-2 py-1 rounded shadow-lg">
                 Нет в наличии
               </div>
             )}
@@ -124,7 +154,14 @@ const ProductGrid = ({ products }: ProductGridProps) => {
             </div>
 
             {/* Add to Cart Button */}
-            {product.inStock ? (
+            {isOwnCompanyProduct(product.companyId) ? (
+              <div className="w-full px-4 py-2 bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-700 rounded-lg text-center font-medium text-sm border-2 border-blue-300 flex items-center justify-center gap-2">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                </svg>
+                Товар вашей компании
+              </div>
+            ) : product.inStock ? (
               <>
                 {getItemQuantity(product.id) > 0 ? (
                   <button
@@ -160,14 +197,18 @@ const ProductGrid = ({ products }: ProductGridProps) => {
             ) : (
               <button
                 disabled
-                className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-gray-200 text-gray-500 rounded-lg cursor-not-allowed font-medium text-sm"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-gray-100 text-gray-500 rounded-lg cursor-not-allowed font-medium text-sm border-2 border-gray-300"
               >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
                 Нет в наличии
               </button>
             )}
           </div>
         </Link>
-      ))}
+        );
+      })}
     </div>
   );
 };

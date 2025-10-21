@@ -29,14 +29,28 @@ axiosInstance.interceptors.request.use(
   }
 );
 
+// Флаг для предотвращения множественных редиректов
+let isRefreshing = false;
+
 // Interceptor для обработки ошибок
 axiosInstance.interceptors.response.use(
   (response) => response,
   async (error: AxiosError<ErrorResponse>) => {
     const originalRequest = error.config;
 
-    // Если токен истек (401) и это не запрос на refresh
-    if (error.response?.status === 401 && originalRequest && !originalRequest.url?.includes('/refresh')) {
+    // Если токен истек (401) и это не запрос на refresh или login
+    if (error.response?.status === 401 && 
+        originalRequest && 
+        !originalRequest.url?.includes('/refresh') &&
+        !originalRequest.url?.includes('/login')) {
+      
+      // Предотвращаем множественные попытки refresh
+      if (isRefreshing) {
+        return Promise.reject(error);
+      }
+      
+      isRefreshing = true;
+      
       try {
         const refreshToken = localStorage.getItem('refresh_token');
         
@@ -57,6 +71,7 @@ axiosInstance.interceptors.response.use(
             originalRequest.headers.Authorization = `Bearer ${token}`;
           }
           
+          isRefreshing = false;
           return axiosInstance(originalRequest);
         }
       } catch (refreshError) {
@@ -65,11 +80,17 @@ axiosInstance.interceptors.response.use(
         localStorage.removeItem('refresh_token');
         localStorage.removeItem('user');
         
-        // Перенаправляем на страницу логина
-        window.location.href = '/login';
+        isRefreshing = false;
+        
+        // Перенаправляем на страницу логина только если мы не на ней
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
         
         return Promise.reject(refreshError);
       }
+      
+      isRefreshing = false;
     }
 
     // Формируем понятное сообщение об ошибке
