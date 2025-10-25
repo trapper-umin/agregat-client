@@ -32,7 +32,7 @@ export interface Product {
   categoryDisplayName: string;
   condition: ProductCondition;
   conditionDisplayName: string;
-  companyId: number;
+  companyId: string; // UUID компании
   companyName?: string;
   companyInn?: string;
   companyIsVerified?: boolean;
@@ -66,7 +66,7 @@ export interface ProductFilterRequest {
   condition?: ProductCondition;
   minPrice?: number;
   maxPrice?: number;
-  companyId?: number;
+  companyId?: string; // UUID компании
   inStock?: boolean;
   location?: string;
   page?: number;
@@ -81,7 +81,7 @@ export interface CreateProductRequest {
   price: number;
   category: ProductCategory;
   condition: ProductCondition;
-  companyId: number;
+  companyId: string; // UUID компании
   companyName?: string;
   companyInn?: string;
   companyIsVerified?: boolean;

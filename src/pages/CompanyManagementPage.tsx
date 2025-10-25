@@ -89,12 +89,10 @@ const CompanyManagementPage = () => {
     setError('');
 
     try {
-      const numericCompanyId = parseInt(companyId);
-      
       const [membersData, requestsData, productsData, ordersData] = await Promise.all([
         companiesAPI.getCompanyMembers(companyId),
         companiesAPI.getJoinRequests(companyId),
-        productsApi.getAllProducts({ companyId: numericCompanyId, size: 100 }),
+        productsApi.getAllProducts({ companyId: companyId, size: 100 }),
         ordersApi.getOrdersByCompany(companyId).catch(() => [])
       ]);
       
@@ -955,7 +953,7 @@ const CompanyManagementPage = () => {
           isOpen={isAddProductModalOpen}
           onClose={() => setIsAddProductModalOpen(false)}
           onSubmit={handleAddProduct}
-          companyId={parseInt(companyId)}
+          companyId={companyId}
           companyName={currentCompany.legalName}
           companyInn={currentCompany.inn}
           companyIsVerified={currentCompany.isVerified}

@@ -16,7 +16,7 @@ export interface Order {
   userId: string;
   userFullName?: string;
   userEmail?: string;
-  companyId: string; // UUID компании из user-management
+  companyId: string; // UUID компании из user-management-service
   status: OrderStatus;
   items: OrderItem[];
   totalAmount: number;

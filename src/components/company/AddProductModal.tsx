@@ -8,7 +8,7 @@ interface AddProductModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (product: CreateProductRequest) => Promise<void>;
-  companyId: number;
+  companyId: string; // UUID компании
   companyName?: string;
   companyInn?: string;
   companyIsVerified?: boolean;
@@ -18,7 +18,8 @@ const AddProductModal = ({ isOpen, onClose, onSubmit, companyId, companyName, co
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   
-  const [formData, setFormData] = useState<CreateProductRequest>({
+  // Инициализируем formData с корректным companyId
+  const initialFormData: CreateProductRequest = {
     name: '',
     description: '',
     price: 0,
@@ -39,7 +40,9 @@ const AddProductModal = ({ isOpen, onClose, onSubmit, companyId, companyName, co
     weightKg: 0,
     specifications: {},
     isFeatured: false,
-  });
+  };
+  
+  const [formData, setFormData] = useState<CreateProductRequest>(initialFormData);
 
   const [imageUrl, setImageUrl] = useState('');
   const [specKey, setSpecKey] = useState('');
@@ -48,33 +51,33 @@ const AddProductModal = ({ isOpen, onClose, onSubmit, companyId, companyName, co
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    
+    // Валидация companyId (должен быть UUID)
+    if (!companyId || companyId.trim() === '') {
+      setError('ID компании не указан. Пожалуйста, обновите страницу и попробуйте снова.');
+      return;
+    }
+    
     setIsSubmitting(true);
 
     try {
-      await onSubmit(formData);
+      // Убедимся, что companyId в formData актуален
+      const dataToSubmit = {
+        ...formData,
+        companyId: companyId
+      };
+      
+      await onSubmit(dataToSubmit);
+      
       // Сброс формы после успешной отправки
       setFormData({
-        name: '',
-        description: '',
-        price: 0,
-        category: ProductCategory.EXCAVATORS,
-        condition: ProductCondition.USED_GOOD,
+        ...initialFormData,
         companyId: companyId,
         companyName: companyName,
         companyInn: companyInn,
         companyIsVerified: companyIsVerified,
-        manufacturer: '',
-        modelNumber: '',
-        yearManufactured: new Date().getFullYear(),
-        hoursUsed: 0,
-        location: '',
-        inStock: true,
-        stockQuantity: 1,
-        imageUrls: [],
-        weightKg: 0,
-        specifications: {},
-        isFeatured: false,
       });
+      
       onClose();
     } catch (err: any) {
       setError(err.message || 'Ошибка при создании товара');
