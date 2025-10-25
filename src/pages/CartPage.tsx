@@ -78,37 +78,54 @@ const CartPage = () => {
     }
   };
 
-  if (items.length === 0) {
-    return (
-      <>
-        <Header />
-        <div className="min-h-screen bg-gray-50 pt-24 pb-12">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="bg-white rounded-2xl p-12 shadow-lg text-center"
+  // Пустая корзина (показываем только если нет активного уведомления)
+  const emptyCartContent = (
+    <>
+      <Header />
+      <div className="min-h-screen bg-gray-50 pt-24 pb-12">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-white rounded-2xl p-12 shadow-lg text-center"
+          >
+            <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
+              <ShoppingBag className="w-12 h-12 text-gray-400" />
+            </div>
+            <h2 className="text-3xl font-bold text-gray-900 mb-3">Корзина пуста</h2>
+            <p className="text-gray-600 mb-8 text-lg">
+              Добавьте товары из маркетплейса, чтобы они появились здесь
+            </p>
+            <button
+              onClick={() => navigate('/marketplace')}
+              className="inline-flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-orange-500 to-orange-600 text-white rounded-lg hover:from-orange-600 hover:to-orange-700 transition-all font-semibold text-lg shadow-lg"
             >
-              <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                <ShoppingBag className="w-12 h-12 text-gray-400" />
-              </div>
-              <h2 className="text-3xl font-bold text-gray-900 mb-3">Корзина пуста</h2>
-              <p className="text-gray-600 mb-8 text-lg">
-                Добавьте товары из маркетплейса, чтобы они появились здесь
-              </p>
-              <button
-                onClick={() => navigate('/marketplace')}
-                className="inline-flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-orange-500 to-orange-600 text-white rounded-lg hover:from-orange-600 hover:to-orange-700 transition-all font-semibold text-lg shadow-lg"
-              >
-                <Package className="w-6 h-6" />
-                Перейти в маркетплейс
-              </button>
-            </motion.div>
-          </div>
+              <Package className="w-6 h-6" />
+              Перейти в маркетплейс
+            </button>
+          </motion.div>
         </div>
-        <Footer />
-      </>
-    );
+      </div>
+      
+      {/* Success Notification */}
+      {createdOrder && (
+        <OrderSuccessNotification
+          isOpen={showSuccessNotification}
+          onClose={() => {
+            setShowSuccessNotification(false);
+            setCreatedOrder(null);
+          }}
+          orderNumber={createdOrder.orderNumber}
+          orderTotal={createdOrder.totalAmount}
+        />
+      )}
+      
+      <Footer />
+    </>
+  );
+
+  if (items.length === 0) {
+    return emptyCartContent;
   }
 
   return (

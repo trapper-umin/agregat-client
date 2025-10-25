@@ -25,7 +25,8 @@ import {
   Crown,
   User as UserIcon,
   Clock,
-  XCircle
+  XCircle,
+  Filter
 } from 'lucide-react';
 import { UserRole } from '../types/auth.types';
 import type { Order } from '../types/order.types';
@@ -37,6 +38,8 @@ const DashboardPage = () => {
   const { user, isLoading: userLoading, error: userError } = useUser();
   const [orders, setOrders] = useState<Order[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [dateFilter, setDateFilter] = useState<string>('ALL');
   const location = useLocation();
 
   useEffect(() => {
@@ -161,6 +164,38 @@ const DashboardPage = () => {
     });
   };
 
+  // Фильтрация заказов
+  const filteredOrders = orders.filter(order => {
+    // Фильтр по статусу
+    if (statusFilter !== 'ALL' && order.status !== statusFilter) {
+      return false;
+    }
+
+    // Фильтр по дате
+    if (dateFilter !== 'ALL') {
+      const orderDate = new Date(order.createdAt);
+      const now = new Date();
+      const dayInMs = 24 * 60 * 60 * 1000;
+
+      switch (dateFilter) {
+        case 'TODAY':
+          const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          if (orderDate < today) return false;
+          break;
+        case 'WEEK':
+          const weekAgo = new Date(now.getTime() - 7 * dayInMs);
+          if (orderDate < weekAgo) return false;
+          break;
+        case 'MONTH':
+          const monthAgo = new Date(now.getTime() - 30 * dayInMs);
+          if (orderDate < monthAgo) return false;
+          break;
+      }
+    }
+
+    return true;
+  });
+
   return (
     <>
       <Header />
@@ -282,17 +317,164 @@ const DashboardPage = () => {
 
               {/* Recent Orders */}
               <div className="bg-white rounded-2xl p-6 shadow-lg flex-1 flex flex-col">
-                <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-2xl font-bold text-gray-900">
-                    Мои заказы
-                  </h2>
+                <div className="mb-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h2 className="text-2xl font-bold text-gray-900">
+                      Мои заказы
+                    </h2>
+                    {orders.length > 0 && (statusFilter !== 'ALL' || dateFilter !== 'ALL') && (
+                      <span className="text-sm text-gray-500">
+                        Показано: <span className="font-semibold text-purple-600">{filteredOrders.length}</span> из {orders.length}
+                      </span>
+                    )}
+                  </div>
+                  
+                  {/* Фильтры */}
                   {orders.length > 0 && (
-                    <button
-                      onClick={() => navigate('/orders')}
-                      className="text-sm text-purple-600 hover:text-purple-700 font-medium"
-                    >
-                      Все заказы →
-                    </button>
+                    <div className="space-y-3">
+                      {/* Заголовок фильтров */}
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Filter className="w-4 h-4 text-purple-600" />
+                          <p className="text-sm font-semibold text-gray-700">Фильтры</p>
+                        </div>
+                        {(statusFilter !== 'ALL' || dateFilter !== 'ALL') && (
+                          <button
+                            onClick={() => {
+                              setStatusFilter('ALL');
+                              setDateFilter('ALL');
+                            }}
+                            className="text-xs font-medium text-purple-600 hover:text-purple-700 underline"
+                          >
+                            Сбросить всё
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Фильтр по статусу */}
+                      <div>
+                        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Статус</p>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            onClick={() => setStatusFilter('ALL')}
+                            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                              statusFilter === 'ALL'
+                                ? 'bg-purple-600 text-white shadow-md'
+                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                          >
+                            Все ({orders.length})
+                          </button>
+                          <button
+                            onClick={() => setStatusFilter('PENDING')}
+                            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                              statusFilter === 'PENDING'
+                                ? 'bg-yellow-600 text-white shadow-md'
+                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                          >
+                            Ожидает ({orders.filter(o => o.status === 'PENDING').length})
+                          </button>
+                          <button
+                            onClick={() => setStatusFilter('CONFIRMED')}
+                            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                              statusFilter === 'CONFIRMED'
+                                ? 'bg-blue-600 text-white shadow-md'
+                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                          >
+                            Подтвержден ({orders.filter(o => o.status === 'CONFIRMED').length})
+                          </button>
+                          <button
+                            onClick={() => setStatusFilter('PROCESSING')}
+                            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                              statusFilter === 'PROCESSING'
+                                ? 'bg-indigo-600 text-white shadow-md'
+                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                          >
+                            В обработке ({orders.filter(o => o.status === 'PROCESSING').length})
+                          </button>
+                          <button
+                            onClick={() => setStatusFilter('SHIPPED')}
+                            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                              statusFilter === 'SHIPPED'
+                                ? 'bg-purple-600 text-white shadow-md'
+                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                          >
+                            Отправлен ({orders.filter(o => o.status === 'SHIPPED').length})
+                          </button>
+                          <button
+                            onClick={() => setStatusFilter('DELIVERED')}
+                            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                              statusFilter === 'DELIVERED'
+                                ? 'bg-green-600 text-white shadow-md'
+                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                          >
+                            Доставлен ({orders.filter(o => o.status === 'DELIVERED').length})
+                          </button>
+                          <button
+                            onClick={() => setStatusFilter('CANCELLED')}
+                            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                              statusFilter === 'CANCELLED'
+                                ? 'bg-red-600 text-white shadow-md'
+                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                          >
+                            Отменен ({orders.filter(o => o.status === 'CANCELLED').length})
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Фильтр по дате */}
+                      <div>
+                        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Период</p>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            onClick={() => setDateFilter('ALL')}
+                            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                              dateFilter === 'ALL'
+                                ? 'bg-purple-600 text-white shadow-md'
+                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                          >
+                            Все время
+                          </button>
+                          <button
+                            onClick={() => setDateFilter('TODAY')}
+                            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                              dateFilter === 'TODAY'
+                                ? 'bg-purple-600 text-white shadow-md'
+                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                          >
+                            Сегодня
+                          </button>
+                          <button
+                            onClick={() => setDateFilter('WEEK')}
+                            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                              dateFilter === 'WEEK'
+                                ? 'bg-purple-600 text-white shadow-md'
+                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                          >
+                            Неделя
+                          </button>
+                          <button
+                            onClick={() => setDateFilter('MONTH')}
+                            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                              dateFilter === 'MONTH'
+                                ? 'bg-purple-600 text-white shadow-md'
+                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                          >
+                            Месяц
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   )}
                 </div>
                 
@@ -321,9 +503,30 @@ const DashboardPage = () => {
                       </motion.button>
                     </div>
                   </div>
+                ) : filteredOrders.length === 0 ? (
+                  <div className="flex-1 flex items-center justify-center">
+                    <div className="text-center">
+                      <Package className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                      <p className="text-gray-500">Заказов не найдено</p>
+                      <p className="text-sm text-gray-400 mt-2">
+                        Попробуйте изменить фильтры
+                      </p>
+                      <motion.button
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() => {
+                          setStatusFilter('ALL');
+                          setDateFilter('ALL');
+                        }}
+                        className="mt-4 px-6 py-2 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-lg font-semibold"
+                      >
+                        Сбросить фильтры
+                      </motion.button>
+                    </div>
+                  </div>
                 ) : (
-                  <div className="space-y-3 overflow-y-auto max-h-96">
-                    {orders.slice(0, 5).map((order) => {
+                  <div className="space-y-3 overflow-y-auto overflow-x-hidden pr-2 max-h-[500px] [&::-webkit-scrollbar]:hidden">
+                    {filteredOrders.map((order) => {
                       const statusConfig = {
                         PENDING: { text: 'Ожидает', color: 'yellow', icon: Clock },
                         CONFIRMED: { text: 'Подтвержден', color: 'blue', icon: CheckCircle2 },
@@ -339,7 +542,6 @@ const DashboardPage = () => {
                       return (
                         <motion.div
                           key={order.id}
-                          whileHover={{ scale: 1.01 }}
                           className="p-4 border-2 border-gray-200 rounded-xl hover:border-purple-300 transition-all cursor-pointer"
                           onClick={() => navigate(`/orders/${order.id}`)}
                         >
@@ -374,14 +576,6 @@ const DashboardPage = () => {
                         </motion.div>
                       );
                     })}
-                    {orders.length > 5 && (
-                      <button
-                        onClick={() => navigate('/orders')}
-                        className="w-full py-2 text-sm text-purple-600 hover:text-purple-700 font-medium"
-                      >
-                        Показать все ({orders.length}) →
-                      </button>
-                    )}
                   </div>
                 )}
               </div>

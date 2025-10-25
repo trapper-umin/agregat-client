@@ -117,12 +117,12 @@ const UpdateOrderStatusModal = ({ isOpen, onClose, order, onUpdate }: UpdateOrde
           />
 
           {/* Modal */}
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full my-8"
+              className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto scrollbar-hide"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
@@ -141,51 +141,65 @@ const UpdateOrderStatusModal = ({ isOpen, onClose, order, onUpdate }: UpdateOrde
 
               {/* Content */}
               <form onSubmit={handleSubmit} className="p-6">
-                {/* Status Options - 2 columns grid */}
-                <div className="mb-6">
-                  <label className="block text-sm font-medium text-gray-700 mb-3">
-                    Выберите статус заказа:
-                  </label>
-                  
-                  <div className="grid grid-cols-2 gap-3">
-                    {statusOptions.map((option) => {
-                      const Icon = option.icon;
-                      const isSelected = selectedStatus === option.value;
-                      const isCurrent = order.status === option.value;
-                      
+                {/* Current Status Info */}
+                <div className="mb-6 p-4 bg-gray-50 rounded-xl">
+                  <p className="text-sm text-gray-600 mb-2">Текущий статус заказа:</p>
+                  <div className="flex items-center gap-2">
+                    {(() => {
+                      const currentOption = statusOptions.find(opt => opt.value === order.status);
+                      const Icon = currentOption?.icon;
                       return (
-                        <button
-                          key={option.value}
-                          type="button"
-                          onClick={() => setSelectedStatus(option.value)}
-                          className={`p-3 border-2 rounded-xl transition-all ${
-                            getColorClasses(option.color, isSelected)
-                          } cursor-pointer relative`}
-                        >
-                          {isCurrent && (
-                            <div className="absolute top-1 right-1 text-xs bg-gray-200 text-gray-700 px-2 py-0.5 rounded">
-                              текущий
-                            </div>
-                          )}
-                          <div className="flex flex-col items-center gap-2 text-center">
-                            <Icon className={`w-6 h-6 ${getIconColor(option.color)}`} />
-                            <div className="font-semibold text-sm text-gray-900">{option.label}</div>
-                            {isSelected && (
-                              <CheckCircle className="w-4 h-4 text-green-600" />
-                            )}
-                          </div>
-                        </button>
+                        <>
+                          {Icon && <Icon className={`w-5 h-5 ${getIconColor(currentOption.color)}`} />}
+                          <span className="font-semibold text-gray-900">{currentOption?.label}</span>
+                        </>
                       );
-                    })}
+                    })()}
                   </div>
                 </div>
 
-                {/* Order Details - Compact */}
-                <div className="mb-6 p-3 bg-gray-50 rounded-lg border border-gray-200 text-sm">
-                  <div className="grid grid-cols-2 gap-2 text-gray-700">
-                    <div><span className="font-medium">Покупатель:</span> {order.userFullName}</div>
-                    <div><span className="font-medium">Позиций:</span> {order.items.length}</div>
-                    <div className="col-span-2"><span className="font-medium">Сумма:</span> {order.totalAmount.toLocaleString('ru-RU')} ₽</div>
+                {/* Status Options */}
+                <div className="space-y-3">
+                  <label className="block text-sm font-medium text-gray-700 mb-3">
+                    Выберите новый статус:
+                  </label>
+                  
+                  {statusOptions.map((option) => {
+                    const Icon = option.icon;
+                    const isSelected = selectedStatus === option.value;
+                    
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => setSelectedStatus(option.value)}
+                        className={`w-full p-4 border-2 rounded-xl transition-all ${
+                          getColorClasses(option.color, isSelected)
+                        } cursor-pointer`}
+                      >
+                        <div className="flex items-start gap-3">
+                          <Icon className={`w-6 h-6 mt-0.5 ${getIconColor(option.color)}`} />
+                          <div className="flex-1 text-left">
+                            <div className="font-semibold text-gray-900 mb-1">{option.label}</div>
+                            <div className="text-sm text-gray-600">{option.description}</div>
+                          </div>
+                          {isSelected && (
+                            <CheckCircle className="w-5 h-5 text-green-600" />
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Order Details */}
+                <div className="mt-6 p-4 bg-blue-50 rounded-xl border border-blue-200">
+                  <h3 className="font-semibold text-blue-900 mb-2">Детали заказа</h3>
+                  <div className="space-y-1 text-sm text-blue-800">
+                    <p>• Покупатель: {order.userFullName}</p>
+                    <p>• Email: {order.userEmail}</p>
+                    <p>• Позиций в заказе: {order.items.length}</p>
+                    <p>• Общая сумма: {order.totalAmount.toLocaleString('ru-RU')} ₽</p>
                   </div>
                 </div>
 
