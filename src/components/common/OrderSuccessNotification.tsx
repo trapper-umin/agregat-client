@@ -147,3 +147,4 @@ const OrderSuccessNotification = ({ isOpen, onClose, orderNumber, orderTotal }: 
 export default OrderSuccessNotification;
 
 
+

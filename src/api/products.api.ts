@@ -37,7 +37,7 @@ export const productsApi = {
   /**
    * Получить продукт по ID
    */
-  getProductById: async (id: number): Promise<Product> => {
+  getProductById: async (id: string): Promise<Product> => {
     const response = await axiosInstance.get<Product>(`${PRODUCTS_API_BASE}/${id}`);
     return response.data;
   },
@@ -69,7 +69,7 @@ export const productsApi = {
   /**
    * Обновить продукт
    */
-  updateProduct: async (id: number, product: CreateProductRequest): Promise<Product> => {
+  updateProduct: async (id: string, product: CreateProductRequest): Promise<Product> => {
     const response = await axiosInstance.put<Product>(`${PRODUCTS_API_BASE}/${id}`, product);
     return response.data;
   },
@@ -77,14 +77,14 @@ export const productsApi = {
   /**
    * Удалить продукт
    */
-  deleteProduct: async (id: number): Promise<void> => {
+  deleteProduct: async (id: string): Promise<void> => {
     await axiosInstance.delete(`${PRODUCTS_API_BASE}/${id}`);
   },
 
   /**
    * Увеличить счетчик просмотров
    */
-  incrementViewCount: async (id: number): Promise<Product> => {
+  incrementViewCount: async (id: string): Promise<Product> => {
     const response = await axiosInstance.post<Product>(`${PRODUCTS_API_BASE}/${id}/view`);
     return response.data;
   },

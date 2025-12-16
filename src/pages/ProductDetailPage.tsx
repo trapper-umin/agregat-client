@@ -39,17 +39,17 @@ const ProductDetailPage = () => {
   
   // Проверка: является ли это товаром компании пользователя
   const isOwnCompanyProduct = user?.companies?.some(company => 
-    parseInt(company.companyId) === product?.companyId
+    company.companyId === product?.companyId
   ) || false;
 
   useEffect(() => {
     if (productId) {
-      loadProduct(parseInt(productId));
-      incrementViewCount(parseInt(productId));
+      loadProduct(productId);
+      incrementViewCount(productId);
     }
   }, [productId]);
 
-  const loadProduct = async (id: number) => {
+  const loadProduct = async (id: string) => {
     setIsLoading(true);
     setError('');
 
@@ -64,7 +64,7 @@ const ProductDetailPage = () => {
     }
   };
 
-  const incrementViewCount = async (id: number) => {
+  const incrementViewCount = async (id: string) => {
     try {
       await productsApi.incrementViewCount(id);
     } catch (err) {

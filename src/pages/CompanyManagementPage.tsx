@@ -196,7 +196,7 @@ const CompanyManagementPage = () => {
     }
   };
 
-  const handleDeleteProduct = async (productId: number, productName: string) => {
+  const handleDeleteProduct = async (productId: string, productName: string) => {
     const confirmed = window.confirm(`Вы уверены, что хотите удалить "${productName}"?`);
     if (!confirmed) return;
 

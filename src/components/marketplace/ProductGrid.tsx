@@ -13,12 +13,12 @@ const ProductGrid = ({ products }: ProductGridProps) => {
   const navigate = useNavigate();
   const { addToCart, getItemQuantity } = useCart();
   const { user } = useUser();
-  const [addedProductId, setAddedProductId] = useState<number | null>(null);
+  const [addedProductId, setAddedProductId] = useState<string | null>(null);
   
   // Проверка принадлежности товара компании пользователя
-  const isOwnCompanyProduct = (productCompanyId: number) => {
+  const isOwnCompanyProduct = (productCompanyId: string) => {
     return user?.companies?.some(company => 
-      parseInt(company.companyId) === productCompanyId
+      company.companyId === productCompanyId
     ) || false;
   };
   const formatPrice = (price: number) => {

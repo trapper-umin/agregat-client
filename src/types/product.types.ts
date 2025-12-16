@@ -24,7 +24,7 @@ export enum ProductCondition {
 }
 
 export interface Product {
-  id: number;
+  id: string; // UUID товара
   name: string;
   description: string;
   price: number;

@@ -2,7 +2,7 @@ export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'PROCESSING' | 'SHIPPED' | '
 
 export interface OrderItem {
   id: number;
-  productId: number;
+  productId: string; // UUID товара
   productName: string;
   productImageUrl?: string;
   quantity: number;
@@ -27,7 +27,7 @@ export interface Order {
 
 export interface CreateOrderRequest {
   items: {
-    productId: number;
+    productId: string; // UUID товара
     quantity: number;
   }[];
   notes?: string;
